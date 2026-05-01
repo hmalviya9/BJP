@@ -7,8 +7,10 @@ import {
   CheckCircle2, Clock, Circle, XCircle, AlertCircle, 
   ExternalLink, Search, Filter, Info, BookOpen, 
   TrendingUp, Users, Home, Zap, Heart, Briefcase,
-  Vote, Train, GraduationCap, Wheat, Building2, Scale
+  Vote, Train, GraduationCap, Wheat, Building2, Scale,
+  MapPin, Flag, ChevronRight
 } from 'lucide-react';
+import { STATES, STATE_PROMISES, getStateStats, getPartyAggregates } from './state-data.js';
 
 const ManifestoTracker = () => {
   const [activeTab, setActiveTab] = useState('overview');
@@ -17,6 +19,8 @@ const ManifestoTracker = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedPromise, setExpandedPromise] = useState(null);
   const [activeLens, setActiveLens] = useState('gdp');
+  const [selectedState, setSelectedState] = useState(null);
+  const [stateFilter, setStateFilter] = useState('all'); // 'all' | 'NDA' | 'INDIA' | party
 
   // Status configuration
   const statusConfig = {
@@ -516,9 +520,10 @@ const ManifestoTracker = () => {
   // Tabs
   const tabs = [
     { id: 'overview', label: 'Overview' },
-    { id: 'promises', label: 'All Promises' },
+    { id: 'promises', label: 'Centre' },
     { id: 'categories', label: 'By Category' },
-    { id: 'historical', label: 'Historical View' },
+    { id: 'states', label: 'States' },
+    { id: 'historical', label: 'Historical' },
     { id: 'poverty', label: 'Poverty Lens' },
     { id: 'vajpayee', label: 'Vajpayee 1999' },
     { id: 'methodology', label: 'Methodology' },
@@ -952,10 +957,10 @@ const ManifestoTracker = () => {
             The <em className="italic">Manifesto</em> Tracker
           </h1>
           <p className="font-display text-2xl md:text-3xl text-stone-700 mt-3 italic font-light">
-            BJP <span className="font-mono text-base align-middle px-2 py-0.5 bg-stone-900 text-white not-italic ml-1">2024</span> Sankalp Patra · A Promise-by-Promise Audit
+            Sankalp Patra <span className="font-mono text-base align-middle px-2 py-0.5 bg-stone-900 text-white not-italic ml-1">v2</span> · Centre + States Audit
           </p>
           <p className="text-stone-600 mt-6 max-w-3xl leading-relaxed">
-            A non-partisan dashboard tracking what was promised in the BJP's 2024 Lok Sabha manifesto — "Modi ki Guarantee, Sankalp Patra 2024" — and what has been delivered, partially delivered, or remains pending. Every figure is linked to a public source. Built to inform, not to advocate.
+            A non-partisan dashboard tracking what was promised — by the BJP-led Centre and by all 31 state/UT chief ministers — and what has been delivered. Every claim is anchored to a project name, location, and lat/lng coordinate that can be verified independently. Built to inform, not to advocate.
           </p>
         </div>
       </header>
@@ -1323,6 +1328,129 @@ const ManifestoTracker = () => {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* STATES TAB */}
+        {activeTab === 'states' && (
+          <div className="space-y-10">
+            {!selectedState ? (
+              <>
+                <div>
+                  <div className="font-mono text-xs uppercase tracking-widest text-stone-500 mb-2">State-Level Tracker</div>
+                  <h2 className="font-display text-4xl md:text-5xl font-medium leading-tight">
+                    All <em className="italic">31 Chief Ministers</em>, audited.
+                  </h2>
+                  <p className="text-stone-600 mt-4 max-w-3xl leading-relaxed">
+                    State governments make most of the decisions that touch daily life — schools, hospitals, roads, water, electricity, welfare. This view tracks promises made by India's 28 state CMs and 3 UT CMs against verified delivery data, with every claim anchored to a project name, location, and lat/lng coordinate that can be verified independently.
+                  </p>
+                </div>
+
+                {/* Aggregate stats */}
+                <div className="bg-white border border-stone-300 p-6 grid md:grid-cols-4 gap-6">
+                  <div>
+                    <div className="font-mono text-xs uppercase tracking-widest text-stone-500 mb-2">Total CMs Tracked</div>
+                    <div className="font-display text-5xl font-semibold num">{STATES.length}</div>
+                  </div>
+                  <div>
+                    <div className="font-mono text-xs uppercase tracking-widest text-stone-500 mb-2">Detailed Audits</div>
+                    <div className="font-display text-5xl font-semibold num" style={{color: '#2D5F3E'}}>
+                      {STATES.filter(s => s.detailLevel === 'full').length}
+                    </div>
+                    <div className="text-xs text-stone-500 mt-1">verified promise list</div>
+                  </div>
+                  <div>
+                    <div className="font-mono text-xs uppercase tracking-widest text-stone-500 mb-2">Research Pending</div>
+                    <div className="font-display text-5xl font-semibold num" style={{color: '#B58A2C'}}>
+                      {STATES.filter(s => s.detailLevel === 'pending').length}
+                    </div>
+                    <div className="text-xs text-stone-500 mt-1">CM verified, promises pending</div>
+                  </div>
+                  <div>
+                    <div className="font-mono text-xs uppercase tracking-widest text-stone-500 mb-2">Verified Claims</div>
+                    <div className="font-display text-5xl font-semibold num">
+                      {Object.values(STATE_PROMISES).reduce((s, arr) => s + arr.length, 0)}
+                    </div>
+                    <div className="text-xs text-stone-500 mt-1">all with lat/lng anchors</div>
+                  </div>
+                </div>
+
+                {/* Methodology callout */}
+                <div className="bg-amber-50 border-l-4 border-amber-700 p-5">
+                  <div className="font-mono text-xs uppercase tracking-widest text-amber-900 mb-2">Honest Disclosure</div>
+                  <p className="text-stone-800 text-sm leading-relaxed">
+                    Researching {STATES.length} CMs at the same depth as the Centre's Sankalp Patra requires hundreds of verified data points. <strong>This v2 ships with deep audits for {STATES.filter(s => s.detailLevel === 'full').length} states</strong> (covering ~{Object.values(STATE_PROMISES).reduce((s, arr) => s + arr.length, 0)} verified claims with project names, coordinates, and source links). The other {STATES.filter(s => s.detailLevel === 'pending').length} states have CM data verified but promise audits are pending. Each "pending" state is a known unknown — not silent omission.
+                  </p>
+                </div>
+
+                {/* Party filter */}
+                <div className="flex flex-wrap gap-2">
+                  {['all', 'NDA', 'INDIA', 'None'].map(f => (
+                    <button
+                      key={f}
+                      onClick={() => setStateFilter(f)}
+                      className={`px-4 py-2 text-sm transition-all border ${
+                        stateFilter === f
+                          ? 'bg-stone-900 text-white border-stone-900'
+                          : 'bg-white text-stone-700 border-stone-300 hover:border-stone-700'
+                      }`}
+                    >
+                      {f === 'all' ? 'All States' : f === 'None' ? 'Unaligned' : f === 'NDA' ? 'NDA-aligned' : 'INDIA-aligned'}
+                    </button>
+                  ))}
+                </div>
+
+                {/* States grid */}
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {STATES
+                    .filter(s => stateFilter === 'all' || s.alliance === stateFilter)
+                    .map(state => (
+                      <StateCard 
+                        key={state.id}
+                        state={state}
+                        stats={state.detailLevel === 'full' ? getStateStats(state.id) : null}
+                        onClick={() => state.detailLevel === 'full' && setSelectedState(state.id)}
+                      />
+                    ))}
+                </div>
+
+                {/* Party comparison chart */}
+                <div className="bg-white border border-stone-300 p-6">
+                  <div className="font-mono text-xs uppercase tracking-widest text-stone-500 mb-1">Cross-Party Comparison</div>
+                  <h3 className="font-display text-2xl font-medium mb-2">Delivery Rate by Ruling Party</h3>
+                  <p className="text-sm text-stone-600 mb-4">Aggregate of audited states only. Each party's bar averages delivery rate across its CM-led states.</p>
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={
+                      Object.entries(getPartyAggregates()).map(([party, agg]) => ({
+                        party,
+                        delivered: agg.totalPromises > 0 ? Math.round((agg.delivered / agg.totalPromises) * 100) : 0,
+                        in_progress: agg.totalPromises > 0 ? Math.round((agg.inProgress / agg.totalPromises) * 100) : 0,
+                        partial: agg.totalPromises > 0 ? Math.round((agg.partial / agg.totalPromises) * 100) : 0,
+                        pending: agg.totalPromises > 0 ? Math.round((agg.pending / agg.totalPromises) * 100) : 0,
+                        states: agg.states,
+                      }))
+                    }>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E7E5E4" />
+                      <XAxis dataKey="party" tick={{ fontSize: 12, fontFamily: 'IBM Plex Sans', fill: '#44403C' }} />
+                      <YAxis tick={{ fontSize: 11, fontFamily: 'JetBrains Mono', fill: '#78716C' }} domain={[0, 100]} />
+                      <Tooltip contentStyle={{ backgroundColor: '#FAFAF7', border: '1px solid #57534E', fontFamily: 'IBM Plex Sans', fontSize: '12px' }} />
+                      <Legend wrapperStyle={{ fontSize: '12px', fontFamily: 'IBM Plex Sans' }} />
+                      <Bar dataKey="delivered" name="Delivered %" stackId="a" fill="#2D5F3E" />
+                      <Bar dataKey="in_progress" name="In Progress %" stackId="a" fill="#B58A2C" />
+                      <Bar dataKey="partial" name="Partial %" stackId="a" fill="#4A6B82" />
+                      <Bar dataKey="pending" name="Pending %" stackId="a" fill="#8B2D2D" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </>
+            ) : (
+              <StateDetail 
+                state={STATES.find(s => s.id === selectedState)} 
+                promises={STATE_PROMISES[selectedState] || []}
+                statusConfig={statusConfig}
+                onBack={() => setSelectedState(null)}
+              />
+            )}
           </div>
         )}
 
@@ -2032,6 +2160,185 @@ const PMRecordCard = ({ pm }) => {
               ) : (
                 <span className="italic text-stone-500">No rigorous manifesto-fulfilment study exists for this tenure. Pre-2004 manifestos were largely ideological documents without time-bound, falsifiable promises.</span>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const StateCard = ({ state, stats, onClick }) => {
+  const partyColor = state.party === 'BJP' ? '#FF9933' : 
+                     state.party === 'INC' ? '#19AAED' : 
+                     state.party === 'TMC' ? '#1B5E20' :
+                     state.party === 'DMK' ? '#D32F2F' :
+                     state.party === 'AAP' ? '#005DAA' :
+                     state.party === 'CPI(M)' ? '#C62828' :
+                     '#6B7280';
+  const isPending = state.detailLevel === 'pending';
+  
+  return (
+    <button
+      onClick={onClick}
+      disabled={isPending}
+      className={`text-left bg-white border-l-4 border-t border-r border-b border-stone-300 p-5 transition-all ${
+        !isPending ? 'hover:shadow-md hover:border-stone-700 cursor-pointer' : 'opacity-70 cursor-not-allowed'
+      }`}
+      style={{ borderLeftColor: partyColor }}
+    >
+      <div className="flex items-start justify-between mb-3">
+        <div>
+          <div className="flex items-baseline gap-2 flex-wrap mb-1">
+            <h4 className="font-display text-lg font-semibold text-stone-900">{state.name}</h4>
+            {state.isUT && <span className="font-mono text-[10px] tracking-wider text-stone-500 uppercase border border-stone-300 px-1.5 py-0.5">UT</span>}
+          </div>
+          <div className="text-sm text-stone-700">{state.cm}</div>
+          <div className="font-mono text-[10px] tracking-wider text-stone-500 uppercase mt-1">
+            {state.party} · {state.alliance} · {state.tenure}
+          </div>
+        </div>
+        {!isPending && <ChevronRight className="w-4 h-4 text-stone-400 mt-1" />}
+      </div>
+      {stats ? (
+        <div className="pt-3 border-t border-stone-200">
+          <div className="flex items-center gap-3 text-xs flex-wrap">
+            <span className="font-mono text-stone-500">{stats.total} promises</span>
+            <span className="text-emerald-700">✓ {stats.delivered}</span>
+            <span className="text-amber-700">◐ {stats.in_progress}</span>
+            <span className="text-rose-700">✕ {stats.pending}</span>
+            <span className="ml-auto font-mono font-semibold" style={{color: partyColor}}>{stats.deliveryRate}%</span>
+          </div>
+          <div className="mt-2 h-1 bg-stone-200">
+            <div className="h-full transition-all duration-700" style={{ width: `${stats.deliveryRate}%`, backgroundColor: partyColor }} />
+          </div>
+        </div>
+      ) : (
+        <div className="pt-3 border-t border-stone-200">
+          <div className="font-mono text-[10px] tracking-wider text-amber-700 uppercase">Promise audit pending</div>
+        </div>
+      )}
+    </button>
+  );
+};
+
+const StateDetail = ({ state, promises, statusConfig, onBack }) => {
+  const partyColor = state.party === 'BJP' ? '#FF9933' : state.party === 'INC' ? '#19AAED' : '#666';
+  const stats = getStateStats(state.id);
+  
+  return (
+    <div className="space-y-8">
+      <button onClick={onBack} className="font-mono text-xs tracking-wider uppercase text-stone-600 hover:text-stone-900 flex items-center gap-2">
+        ← Back to all states
+      </button>
+
+      <div>
+        <div className="flex items-baseline gap-3 flex-wrap mb-2">
+          <Flag className="w-6 h-6" style={{color: partyColor}} />
+          <h2 className="font-display text-4xl md:text-5xl font-medium leading-tight">{state.name}</h2>
+          <span className="font-mono text-sm text-stone-500 uppercase tracking-wider">{state.party} · {state.alliance}</span>
+        </div>
+        <div className="text-2xl font-display italic text-stone-700">{state.cm}</div>
+        <div className="text-sm text-stone-600 mt-1 font-mono">In office {state.tenure} · Capital: {state.capital}</div>
+      </div>
+
+      <div className="grid md:grid-cols-4 gap-4 bg-white border border-stone-300 p-5">
+        <div>
+          <div className="font-mono text-[10px] uppercase tracking-widest text-stone-500 mb-1">Total Tracked</div>
+          <div className="font-display text-3xl font-semibold num">{stats.total}</div>
+        </div>
+        <div>
+          <div className="font-mono text-[10px] uppercase tracking-widest text-stone-500 mb-1">Delivered</div>
+          <div className="font-display text-3xl font-semibold num" style={{color: '#2D5F3E'}}>{stats.delivered}</div>
+        </div>
+        <div>
+          <div className="font-mono text-[10px] uppercase tracking-widest text-stone-500 mb-1">In Progress</div>
+          <div className="font-display text-3xl font-semibold num" style={{color: '#B58A2C'}}>{stats.in_progress}</div>
+        </div>
+        <div>
+          <div className="font-mono text-[10px] uppercase tracking-widest text-stone-500 mb-1">Delivery Rate</div>
+          <div className="font-display text-3xl font-semibold num">{stats.deliveryRate}%</div>
+        </div>
+      </div>
+
+      <div>
+        <h3 className="font-display text-2xl font-medium mb-4">Verified Promises ({promises.length})</h3>
+        <div className="space-y-3">
+          {promises.map(p => (
+            <StatePromiseCard key={p.id} promise={p} statusConfig={statusConfig} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const StatePromiseCard = ({ promise, statusConfig }) => {
+  const cfg = statusConfig[promise.status] || statusConfig.pending;
+  const Icon = cfg.icon;
+  const [expanded, setExpanded] = useState(false);
+  
+  return (
+    <div className="bg-white border-l-4 border-t border-r border-b border-stone-300" style={{borderLeftColor: cfg.color}}>
+      <button onClick={() => setExpanded(!expanded)} className="w-full text-left p-5 hover:bg-stone-50 transition-colors">
+        <div className="flex items-start gap-4">
+          <Icon className="w-5 h-5 mt-1 shrink-0" style={{color: cfg.color}} />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-baseline gap-3 flex-wrap mb-2">
+              <span className={`font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 ${cfg.bg} ${cfg.text} border ${cfg.border}`}>
+                {cfg.label}
+              </span>
+              <span className="font-mono text-[10px] text-stone-400">{promise.id}</span>
+            </div>
+            <h4 className="font-display text-lg font-medium text-stone-900 mb-1">{promise.title}</h4>
+            <p className="text-sm text-stone-700 italic leading-relaxed mb-2">"{promise.promise}"</p>
+            {!expanded && <p className="text-sm text-stone-600 leading-relaxed line-clamp-2">{promise.progress}</p>}
+          </div>
+        </div>
+      </button>
+      
+      {expanded && (
+        <div className="px-5 pb-5 pt-2 border-t border-stone-200 bg-stone-50">
+          <div className="grid md:grid-cols-2 gap-6 mt-4">
+            <div>
+              <div className="font-mono text-xs uppercase tracking-widest text-stone-500 mb-2">Delivery Status</div>
+              <p className="text-sm text-stone-800 leading-relaxed">{promise.progress}</p>
+            </div>
+            <div>
+              <div className="font-mono text-xs uppercase tracking-widest text-stone-500 mb-2">Verification Anchor</div>
+              <div className="bg-white border border-stone-300 p-4 mb-3">
+                <div className="flex items-start gap-2 mb-2">
+                  <MapPin className="w-4 h-4 text-stone-700 mt-0.5 shrink-0" />
+                  <div>
+                    <div className="text-sm font-semibold text-stone-900">{promise.verification.project}</div>
+                    <div className="text-xs text-stone-600">{promise.verification.location}</div>
+                  </div>
+                </div>
+                <div className="font-mono text-xs text-stone-700 mt-2 pt-2 border-t border-stone-200">
+                  Lat: {promise.verification.lat} · Lng: {promise.verification.lng}
+                </div>
+                <a 
+                  href={`https://www.google.com/maps?q=${promise.verification.lat},${promise.verification.lng}`}
+                  target="_blank"
+                  rel="noopener"
+                  className="inline-flex items-center gap-1 text-xs text-stone-700 underline mt-2 hover:text-stone-900"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  Verify on Google Maps
+                </a>
+              </div>
+              
+              <div className="font-mono text-xs uppercase tracking-widest text-stone-500 mb-2">Sources</div>
+              <ul className="space-y-1">
+                {promise.verification.sources.map((s, i) => (
+                  <li key={i}>
+                    <a href={s.url} target="_blank" rel="noopener" className="text-sm flex items-center gap-2 text-stone-800 hover:text-stone-900 group">
+                      <ExternalLink className="w-3 h-3 text-stone-400 group-hover:text-stone-700" />
+                      <span className="underline-offset-2 group-hover:underline">{s.name}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>
